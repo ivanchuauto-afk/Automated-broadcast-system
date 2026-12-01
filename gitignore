@@ -1,0 +1,56 @@
+# Automated Voice Broadcasting System
+
+Maintained by **Ivan Chu** (`ivanchuauto-afk`)  
+Independent Full-Stack Developer & System Administrator | Hong Kong
+
+---
+
+## Overview
+An automated voice broadcasting and host power-management system built with Python (`pygame` and `schedule`) for Windows environments. It handles scheduled pre-closing audio announcements, audio device initialization/warm-up, execution logging, and grace-period system shutdown without manual intervention.
+
+---
+
+## Repository Structure
+- `automaticpg.py` — Main production daemon handling scheduling, audio playback polling, logging, and automated shutdown rules.
+- `README.md` — System architecture, operational workflow, troubleshooting, and known limitations.
+- `.gitignore` — Excludes runtime logs, backup files, and local Python cache artifacts.
+
+---
+
+## System Architecture & Key Features
+- **Deterministic Scheduling (`schedule`):**
+  - Triggers pre-closing announcements at 15 minutes and 5 minutes before closing based on day-of-week rules (`SCHEDULE_TABLE`).
+  - Runs a lightweight 1-second polling loop designed for continuous foreground/background desktop execution.
+- **Audio Reliability & Hardware Warm-Up (`pygame.mixer`):**
+  - Initializes mixer at `44100 Hz`, 16-bit stereo (`buffer=1024`) with up to 3 automatic retry attempts.
+  - Performs a silent (`volume=0.0`, `0.8s`) hardware warm-up routine on startup to wake external/USB/HDMI/Bluetooth audio pathways before the first scheduled broadcast.
+  - Polls `pygame.mixer.music.get_busy()` dynamically instead of relying on hardcoded sleep durations, protected by a `MAX_PLAY_SECONDS` timeout guard.
+- **Automated Post-Closing Shutdown:**
+  - Calculates shutdown windows dynamically from closing times plus a configurable `SHUTDOWN_GRACE_SECONDS` buffer (`60s` default) so broadcasts are never cut off mid-playback.
+  - Tracks execution date in memory to prevent duplicate triggers within the same minute.
+- **Audit Logging:**
+  - Appends timestamped UTF-8 operational events (`[SYS]`, `[AUDIO]`, `[WARMUP]`, `[排程]`, errors/warnings) to a local log file.
+
+---
+
+## Default Schedule Matrix
+
+| Active Days | 15-Min Notice | 5-Min Notice | Closing Time | Auto-Shutdown Check |
+| :--- | :---: | :---: | :---: | :---: |
+| Monday, Tuesday | 17:40 | 17:50 | 17:55 | 17:56 |
+| Wednesday – Saturday | 21:45 | 21:55 | 22:00 | 22:01 |
+| Sunday | — | — | — | — |
+
+---
+
+## Setup & Usage (Windows)
+
+### 1. Prerequisites
+- Python 3.x (Windows environment; uses `shutdown /s /f /t 0` for host power-off)
+- Verified audio assets in the same directory as `automaticpg.py`:
+  - `broadcast_15min.mp3`
+  - `broadcast_5min.mp3`
+
+### 2. Install Dependencies
+```bash
+python -m pip install pygame schedule
